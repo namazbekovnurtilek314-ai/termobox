@@ -35,3 +35,4 @@ footer{max-width:1360px;margin:auto;padding:20px 24px 50px;color:var(--mut);font
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.sn,.cl{animation:none}}
 .ly{margin:0 0 14px;font-size:14px;gap:6px 18px}.ly i{width:14px;height:14px;box-shadow:inset 0 0 0 1px #0000002e}
 #msg{margin:8px 0 0;font-weight:600;color:#0b5cb0}
+nav{overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}nav a{flex:none}@media(max-width:440px){#br{display:none}nav a{padding:9px 8px;font-size:14px}#lang{padding:9px 12px}}

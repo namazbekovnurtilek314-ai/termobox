@@ -22,7 +22,7 @@ const W0=Date.UTC(2025,11,15);
 function unpack(b){const s=root.atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a}
 function weather(enc){const D={};for(const k in enc)D[k]=[unpack(enc[k][0]),unpack(enc[k][1])];
  return (c,u)=>{const a=D[c],n=a[0].length-1;while(u>n-1)u-=8760;/* после конца архива: та же дата год назад */const x=Math.max(0,Math.min(n-.001,u)),i=x|0,f=x-i;return [(a[0][i]*(1-f)+a[0][i+1]*f-80)/2,(a[1][i]*(1-f)+a[1][i+1]*f)*5]}}
-/* лаборатория принимает с 9 до 17: если коробка приходит позже, она ждёт утра на складе DHL в Анкаре */
-function labHours(s){const i=s.findIndex(x=>x.k==='lab'),l=(7+s.slice(0,i).reduce((a,x)=>a+x.h,0))%24;if(l<9||l>17)s[i-2].h+=(33-l)%24;return s}
+/* лаборатория принимает с 9 до 18 (FRM 60): если коробка приходит позже, она ждёт утра на складе DHL в Анкаре */
+function labHours(s){const i=s.findIndex(x=>x.k==='lab'),l=(7+s.slice(0,i).reduce((a,x)=>a+x.h,0))%24;if(l<9||l>17.5)s[i-2].h+=(33-l)%24;return s}
 root.Trip={labHours,C,ROUTES,W0,weather};
 })(typeof window!=='undefined'?window:globalThis);
