@@ -7,6 +7,10 @@ const BLOOD = { Tf: -0.55, Te: -3, L: 214e3, mTube: 0.0105, cTube: 0.0105*3594 +
 const VIP = { glass: { k: 0.004, dead: 0.035, rho: 290 }, silica: { k: 0.0055, dead: 0.020, rho: 200 } };
 const MOD = { 20: [96, 116, 133], 40: [116, 176, 133], 60: [136, 216, 133] };      // мм, место под пакет с кровью
 const TP = 0.010, CARD = 0.005, KE = 0.036;
+/* DHL Бишкек → Анкара, сом до скидки. 0,5 и 1 кг назвал DHL; выше — калькулятор DHL (dct.dhl.com, товар, январь 2027, с топливной надбавкой), € по курсу НБКР 93,59.
+   2,5; 3; 5,5 и 6,5 кг — между соседними значениями */
+const EUR = { 1.5: 186.5, 2: 209.32, 2.5: 227.72, 3: 246.11, 3.5: 264.51, 4: 280.79, 4.5: 297.07, 5: 313.35, 5.5: 327.39, 6: 341.43, 6.5: 355.47, 7: 369.5 };
+const dhl = kg => kg <= 0.5 ? 13000 : kg <= 1 ? 16000 : Math.round((EUR[kg] || 369.5 + 28.07*(kg - 7))*93.59/100)*100;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const ceil05 = x => Math.max(0.5, Math.ceil(x*2 - 1e-9)/2);
 const area = a => 2*(a[0]*a[1] + a[1]*a[2] + a[2]*a[0]), vol = a => a[0]*a[1]*a[2], sum = a => a[0] + a[1] + a[2];
@@ -32,7 +36,7 @@ function build(o) {
   const s = ext.slice().sort((x, y) => x - y), mCard = 0.75*(2*(s[1] + s[0])*(s[2] + s[0]) + (s[2] + s[0])*0.035);
   const gross = o.n*BLOOD.gross + o.kg + shell + mIns + mEps + mCard + rack + 0.035*Math.ceil(o.n/20) + 0.09;
   const vw = vol(ext)*1e6/5000, tariff = Math.max(ceil05(gross), ceil05(vw));
-  return { n: o.n, kg: o.kg, d: o.d, wall: o.wall, fail: o.fail || '', t: t*1e3, mod, cav: cav.map(x => x*1e3), ext: ext.map(x => x*1e3), gross, vw, tariff, dhl: 16000 + 6000*(tariff - 1),
+  return { n: o.n, kg: o.kg, d: o.d, wall: o.wall, fail: o.fail || '', t: t*1e3, mod, cav: cav.map(x => x*1e3), ext: ext.map(x => x*1e3), gross, vw, tariff, dhl: dhl(tariff),
     UA, Rfix: 1/UA - 1/(h*Ao), Ao, phi, G: 4*area(mod.map(x => x/1e3)), Cb: o.n*BLOOD.cTube + rack*1500, Cn: (mIns + mEps)*1000/3 + shell*1900,
     Lb: o.n*BLOOD.mTube*BLOOD.L, Lp: o.kg*PCM.L*(o.kUse || PCM.use)*(o.kL || 1), dT: o.dT || 0 };
 }
@@ -98,7 +102,7 @@ function target(s, wx, u, p, f) {
     case 'room': case 'courier': case 'lab': return p.room;
     case 'van': return T + (p.vanSun || 0.018)*I;
     case 'apron': return T + 0.6*0.35*I/17 - 1;
-    case 'flight': return p.hold;
+    case 'flight': return p.hold + (s.hd || 0);
     default: return clamp(T, p.whMin, p.whMax);
   }
 }
@@ -112,11 +116,12 @@ function journey(stages, wx, u0, p, step) {
 }
 /* генератор с зерном: один и тот же набор случаев при каждом пересчёте */
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0)/4294967296; }; }
+/* wh — самое холодное на складе: от −11 до +3 °C к настройке (при +14 это +3…+17): замеров нет, поэтому разброс в холодную сторону шире */
 function draws(N, seed) {
-  const r = rng(seed || 7), tri = (a, m, b) => { const u = r(), f = (m - a)/(b - a); return u < f ? a + Math.sqrt(u*(b - a)*(m - a)) : b - Math.sqrt((1 - u)*(b - a)*(b - m)); };
+  const r = rng(seed || 7), r2 = rng((seed || 7) + 100), tri = (a, m, b) => { const u = r(), f = (m - a)/(b - a); return u < f ? a + Math.sqrt(u*(b - a)*(m - a)) : b - Math.sqrt((1 - u)*(b - a)*(b - m)); };
   const g = () => Math.sqrt(-2*Math.log(1 - r()))*Math.cos(6.283185*r());
-  return Array.from({ length: N }, () => ({ kLam: tri(.8, 1.1, 1.5), kPsi: tri(.5, 1, 2), kL: 1 + .07*g(), kUse: .8 + .2*r(), dT: clamp(.5*g(), -1.5, 1.5), kg: 1 + .02*g(), shift: -3 + 6*r(), hold: -4 + 8*r() }));
+  return Array.from({ length: N }, () => ({ kLam: tri(.8, 1.1, 1.5), kPsi: tri(.5, 1, 2), kL: 1 + .07*g(), kUse: .8 + .2*r(), dT: clamp(.5*g(), -1.5, 1.5), kg: 1 + .02*g(), shift: -3 + 6*r(), hold: -4 + 8*r(), wh: -11 + 14*r2() }));
 }
-const api = { build, run, prep, table, journey, target, road, draws, PCM, BLOOD, MOD, VIP, C16, clamp };
+const api = { dhl, build, run, prep, table, journey, target, road, draws, PCM, BLOOD, MOD, VIP, C16, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
