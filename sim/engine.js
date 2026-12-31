@@ -7,10 +7,12 @@ const BLOOD = { Tf: -0.55, Te: -3, L: 214e3, mTube: 0.0105, cTube: 0.0105*3594 +
 const VIP = { glass: { k: 0.004, dead: 0.035, rho: 290 }, silica: { k: 0.0055, dead: 0.020, rho: 200 } };
 const MOD = { 20: [96, 116, 133], 40: [116, 176, 133], 60: [136, 216, 133] };      // мм, место под пакет с кровью
 const TP = 0.010, CARD = 0.005, KE = 0.036;
-/* DHL Бишкек → Анкара, сом до скидки. 0,5 и 1 кг назвал DHL; выше — калькулятор DHL (dct.dhl.com, товар, январь 2027, с топливной надбавкой), € по курсу НБКР 93,59.
-   2,5; 3; 5,5 и 6,5 кг — между соседними значениями */
-const EUR = { 1.5: 186.5, 2: 209.32, 2.5: 227.72, 3: 246.11, 3.5: 264.51, 4: 280.79, 4.5: 297.07, 5: 313.35, 5.5: 327.39, 6: 341.43, 6.5: 355.47, 7: 369.5 };
-const dhl = kg => kg <= 0.5 ? 13000 : kg <= 1 ? 16000 : Math.round((EUR[kg] || 369.5 + 28.07*(kg - 7))*93.59/100)*100;
+/* DHL Бишкек → Анкара до скидки, €. 0,5; 1; 3,5; 4; 5 кг назвал DHL 30.12.2026 (тариф 2027 года, со всеми надбавками).
+   Остальное — калькулятор dct.dhl.com × 1,07: на столько пять цен DHL выше калькулятора. Курс НБКР 31.12.2026 */
+const RATE = 92.7845, EUR = { 0.5: 139, 1: 175, 1.5: 199.6, 2: 224, 2.5: 243.7, 3: 263.4, 3.5: 283, 4: 301, 4.5: 318, 5: 335, 5.5: 350.4, 6: 365.4, 6.5: 380.5, 7: 395.5 };
+const dhl = kg => Math.round((EUR[kg <= 0.5 ? 0.5 : kg] || 395.5 + 30*(kg - 7))*RATE/100)*100;
+/* Скидка 50 % не действует на топливную надбавку (DHL, 30.12.2026). Надбавка 37,75 % к тарифу, значит платим (0,5 + 0,3775)/1,3775 полной цены */
+const PAY = (0.5 + 0.3775)/1.3775, pay = full => Math.round(full*PAY/100)*100;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const ceil05 = x => Math.max(0.5, Math.ceil(x*2 - 1e-9)/2);
 const area = a => 2*(a[0]*a[1] + a[1]*a[2] + a[2]*a[0]), vol = a => a[0]*a[1]*a[2], sum = a => a[0] + a[1] + a[2];
@@ -120,8 +122,8 @@ function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.im
 function draws(N, seed) {
   const r = rng(seed || 7), r2 = rng((seed || 7) + 100), tri = (a, m, b) => { const u = r(), f = (m - a)/(b - a); return u < f ? a + Math.sqrt(u*(b - a)*(m - a)) : b - Math.sqrt((1 - u)*(b - a)*(b - m)); };
   const g = () => Math.sqrt(-2*Math.log(1 - r()))*Math.cos(6.283185*r());
-  return Array.from({ length: N }, () => ({ kLam: tri(.8, 1.1, 1.5), kPsi: tri(.5, 1, 2), kL: 1 + .07*g(), kUse: .8 + .2*r(), dT: clamp(.5*g(), -1.5, 1.5), kg: 1 + .02*g(), shift: -3 + 6*r(), hold: -4 + 8*r(), wh: -11 + 14*r2() }));
+  return Array.from({ length: N }, () => ({ kLam: tri(.8, 1.1, 1.5), kPsi: tri(.5, 1, 2), kL: 1 + .07*g(), kUse: .8 + .2*r(), dT: clamp(.5*g(), -1.5, 1.5), kg: 1 + .02*g(), shift: -3 + 6*r(), hold: -10 + 15*r(), wh: -11 + 14*r2() }));
 }
-const api = { dhl, build, run, prep, table, journey, target, road, draws, PCM, BLOOD, MOD, VIP, C16, clamp };
+const api = { dhl, pay, RATE, build, run, prep, table, journey, target, road, draws, PCM, BLOOD, MOD, VIP, C16, clamp };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);
