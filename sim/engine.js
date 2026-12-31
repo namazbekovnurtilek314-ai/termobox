@@ -18,7 +18,7 @@ const ceil05 = x => Math.max(0.5, Math.ceil(x*2 - 1e-9)/2);
 const area = a => 2*(a[0]*a[1] + a[1]*a[2] + a[2]*a[0]), vol = a => a[0]*a[1]*a[2], sum = a => a[0] + a[1] + a[2];
 const shapeUA = (a, d, k) => k*(area(a)/d + 0.54*4*sum(a) + 0.15*d*8);
 
-/* o: n, kg, wall glass|silica|foam, d мм, fail ''|'one'|'all', разбросы kLam kPsi kL dT kUse */
+/* o: n, kg, wall glass|silica|foam, d мм, fail ''|'lid'|'one'|'all', разбросы kLam kPsi kL dT kUse */
 function build(o) {
   const mod = MOD[o.n], need = o.kg/(PCM.rho*0.9)*1e9; let lo = 0, hi = 120;
   for (let i = 0; i < 45; i++) { const t = (lo + hi)/2; if (vol(mod.map(x => x + 2*t)) - vol(mod) < need) lo = t; else hi = t; }
@@ -34,6 +34,7 @@ function build(o) {
     const f = big/a, R = R0 + 1/(h*Ao), ug = 1/(1/(shapeUA(cav, d, k) + j - k*big/d) + R/(1 - f)), ub = 1/(1/(v.dead*big/d) + R/f);
     UA = ug + ub; phi = Math.max(phi, ub/(ub + 0.2*t*4*Math.sqrt(big)/0.04));
   } else UA = 1/(1/(shapeUA(cav, d, k) + j) + R0 + 1/(h*Ao));
+  if (o.fail === 'lid') UA += 0.3; /* крышка закрыта с щелью: добавка 0,3 Вт/К — грубая оценка */
   const mIns = (foam ? 20 : v.rho)*(vol(mid) - vol(cav)), mEps = 20*(vol(out) - vol(mid)), shell = o.kg*0.04, rack = 30*vol(mod.map(x => x/1e3))*0.45;
   const s = ext.slice().sort((x, y) => x - y), mCard = 0.75*(2*(s[1] + s[0])*(s[2] + s[0]) + (s[2] + s[0])*0.035);
   const gross = o.n*BLOOD.gross + o.kg + shell + mIns + mEps + mCard + rack + 0.035*Math.ceil(o.n/20) + 0.09;
